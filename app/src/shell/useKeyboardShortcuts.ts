@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
+import { desktop } from '@/desktop';
 import { nextVolumeFromWheel } from './wheelVolume';
 import { matchesShortcut, readShortcutBindings } from './shortcuts';
 
@@ -49,6 +50,12 @@ export function useKeyboardShortcuts() {
         return focusSearch(navigate);
       }
       if (typing(event.target)) return;
+
+      if (matchesShortcut(event, bindings.miniPlayer)) {
+        event.preventDefault();
+        void desktop?.floatingPlayer?.toggle();
+        return;
+      }
 
       if (matchesShortcut(event, bindings.playPause)) {
         if (inBlockingControl(event.target)) return;
