@@ -47,26 +47,42 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git merge --no-edit upstream/main; then
-            git push origin HEAD:main
-            echo "updated=true" >> "$GITHUB_OUTPUT"
-            echo "Upstream changes were merged into fork main."
-          else
-            git merge --abort || true
-            git switch --force-create automation/upstream-sync upstream/main
-            git push --force origin automation/upstream-sync
+
+          open_sync_pr() {
+            git push --force origin HEAD:automation/upstream-sync
             existing="$(gh pr list --base main --head automation/upstream-sync --json number --jq 'length')"
             if [ "$existing" = "0" ]; then
               gh pr create \
                 --base main \
                 --head automation/upstream-sync \
-                --title "Upstream sync needs conflict resolution" \
-                --body "This PR contains the latest TeamBitChord/BitChord-PC main branch. Automatic merging found conflicts with this fork, so please resolve them here. The source sync workflow will continue checking upstream daily."
+                --title "Upstream sync needs review" \
+                --body "This PR contains the latest TeamBitChord/BitChord-PC main changes. The automated sync held these changes for review because the source merge conflicted or the BitChord 1.11.1 feature patch no longer applies cleanly. Review and update the patch before merging."
+            fi
+          }
+
+          if git merge --no-edit upstream/main; then
+            gzip -dc automation/BitChord-1.11.1-source.patch.gz > /tmp/bitchord-1.11.1.patch
+            if git apply --3way --check /tmp/bitchord-1.11.1.patch; then
+              git push origin HEAD:main
+              echo "updated=true" >> "$GITHUB_OUTPUT"
+              echo "Upstream changes merged and the feature patch still applies."
+            else
+              echo "::warning::Upstream changed files touched by the feature patch; holding for review."
+              open_sync_pr
+              echo "updated=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            git merge --abort || true
+            git switch --create automation/upstream-sync
+            if git merge --no-edit -X ours upstream/main; then
+              echo "::warning::Upstream merge required conflict resolution; holding the merge for review."
+              open_sync_pr
+            else
+              echo "::error::Could not prepare an upstream review branch."
+              exit 1
             fi
             echo "updated=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Upstream changes conflict with fork changes. A PR was opened for review."
           fi
-
       - name: Start the desktop build
         if: steps.sync.outputs.updated == 'true'
         env:
