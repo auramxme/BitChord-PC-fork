@@ -35,6 +35,7 @@ import {
 } from './exclusiveAudio';
 import { serveConnect } from './connect/ipc';
 import { serveUpdates } from './updates';
+import { isFloatingPlayerSender, sendFloatingPlayerCommand, sendFloatingPlayerSnapshot, setFloatingPlayerMainWindow, setFloatingPlayerOrigin, toggleFloatingPlayer } from './floatingPlayer';
 
 
 /**
@@ -281,7 +282,7 @@ function createMainWindow(): void {
     },
   });
 
-  mainWindow.once('ready-to-show', () => mainWindow?.show());
+  setFloatingPlayerMainWindow(mainWindow);\n  mainWindow.once('ready-to-show', () => mainWindow?.show());
   thumbar?.attach(mainWindow);
   attachTrayWindow(mainWindow);
 
