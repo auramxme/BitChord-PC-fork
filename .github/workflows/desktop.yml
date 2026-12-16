@@ -7,17 +7,13 @@ name: Desktop
 #   as workflow artifacts (Actions → the run → Artifacts).
 # - Run workflow (workflow_dispatch): the same, on any branch, plus
 #   SHA256SUMS and build provenance attestations.
-# - A published GitHub release: the same, versioned from its tag (v1.10 →
-#   1.10.0), signed where the signing secrets exist, and the installers and
-#   SHA256SUMS are attached to that release. Files the release already has
-#   are never replaced, so their download counts stay.
+# - Successful main-branch builds publish versioned GitHub releases for the
+#   in-app updater. Pull requests remain artifact-only builds.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  release:
-    types: [published]
 
 concurrency:
   group: desktop-${{ github.workflow }}-${{ github.ref }}
@@ -56,7 +52,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -69,11 +65,11 @@ jobs:
 
 
       # The pnpm version comes from package.json's packageManager.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install
@@ -170,7 +166,7 @@ jobs:
       - name: Hand the installer to SignPath
         id: unsigned-windows
         if: env.SIGN_WINDOWS == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: unsigned-windows
           path: desktop/release/*.exe
@@ -198,7 +194,7 @@ jobs:
           mv -f "${signed[@]}" .
           rm -rf signed
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: BitChord-${{ matrix.name }}
           path: |
@@ -234,6 +230,67 @@ jobs:
   # this repository, this workflow and this commit. Anyone can check one with
   # `gh attestation verify <file> -R TeamBitChord/BitChord-PC`. A release gets
   # SHA256SUMS attached; Run workflow keeps it as a run artifact.
+  publish-release:
+    name: Publish versioned release for in-app updates
+    needs: build
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: BitChord-*
+          path: installers
+          merge-multiple: true
+
+      - name: Read desktop version
+        id: version
+        run: |
+          VERSION="$(node -p "require('./desktop/package.json').version")"
+          TAG="v$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Confirm Windows installer exists
+        run: |
+          shopt -s nullglob
+          files=(installers/*.exe installers/*.dmg installers/*.AppImage installers/*.deb)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::No desktop installer artifacts were downloaded."
+            exit 1
+          fi
+          windows=(installers/*-win-x64.exe)
+          if [ ${#windows[@]} -eq 0 ]; then
+            echo "::error::The Windows installer is missing; refusing to publish an incomplete release."
+            exit 1
+          fi
+          ls -lh installers
+
+      - name: Publish release if this version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::Release $TAG already exists; leaving its published installers unchanged."
+          else
+            gh release create "$TAG" installers/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "BitChord $VERSION" \
+              --latest \
+              --notes "BitChord desktop $VERSION. Installers for Windows, macOS and Linux. In-app updates are provided through BitChord's Software Update feature."
+          fi
+
   checksums:
     name: Checksums and attestations
     needs: build
@@ -244,7 +301,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: BitChord-*
           path: installers
@@ -256,11 +313,11 @@ jobs:
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
 
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: installers/*
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: SHA256SUMS
           path: installers/SHA256SUMS
