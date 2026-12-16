@@ -58,6 +58,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Apply BitChord 1.11.1 source fixes
+        run: |
+          gzip -dc automation/BitChord-1.11.1-source.patch.gz > /tmp/bitchord-1.11.1.patch
+          git apply --3way --verbose /tmp/bitchord-1.11.1.patch
+
+
       # The pnpm version comes from package.json's packageManager.
       - uses: pnpm/action-setup@v4
 
