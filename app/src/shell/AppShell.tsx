@@ -11,6 +11,8 @@ import { config } from '@/config';
 import { useExtension } from '@/extension/useExtension';
 import { isMobileBrowser } from '@/lib/platform';
 import { useUi } from '@/state/ui';
+import { usePlayer, getPlayhead } from '@/state/player';
+import { desktop } from '@/desktop';
 import { startConfigSync } from '@/desktopConfigSync';
 import { useDesktopPlaybackSync } from '@/desktopPlaybackSync';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
@@ -47,6 +49,41 @@ function FullScreenHost() {
 export function AppShell() {
   const navigate = useNavigate();
   useKeyboardShortcuts();
+  // The floating window is a separate renderer; mirror only the compact player snapshot
+  // and route its controls back to the single authoritative player store.
+  useEffect(() => {
+    const api = desktop?.floatingPlayer;
+    if (!api) return;
+    const publish = () => {
+      const state = usePlayer.getState();
+      const playhead = getPlayhead();
+      api.sendSnapshot({
+        title: state.nowPlaying?.title ?? null,
+        artist: state.nowPlaying?.artist ?? null,
+        artworkUrl: state.nowPlaying?.artworkUrl ?? null,
+        status: state.status,
+        positionSec: playhead?.sec ?? 0,
+        durationSec: state.nowPlaying?.durationSec ?? 0,
+      });
+    };
+    publish();
+    const unsubscribePlayer = usePlayer.subscribe(publish);
+    const timer = window.setInterval(publish, 500);
+    const unsubscribeCommands = api.onCommand(({ action }) => {
+      const player = usePlayer.getState();
+      if (action === 'togglePlay') player.togglePlay();
+      else if (action === 'next') player.next();
+      else if (action === 'previous') player.previous();
+      else if (action === 'lyrics') {
+        useUi.getState().toggleSidePanel('lyrics');
+      }
+    });
+    return () => {
+      unsubscribePlayer();
+      unsubscribeCommands();
+      window.clearInterval(timer);
+    };
+  }, []);
   useDiscordPresence();
   // Listen Together: pick a party back up after a reload, and keep the player in step with it.
   useEffect(() => {
