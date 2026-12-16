@@ -1,0 +1,74 @@
+name: Sync upstream and rebuild
+
+on:
+  schedule:
+    # Check the upstream BitChord source once each day.
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync TeamBitChord/BitChord-PC
+    runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.sync.outputs.updated }}
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ github.token }}
+
+      - name: Merge upstream changes safely
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/TeamBitChord/BitChord-PC.git
+          git fetch upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Fork is already current with upstream."
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git merge --no-edit upstream/main; then
+            git push origin HEAD:main
+            echo "updated=true" >> "$GITHUB_OUTPUT"
+            echo "Upstream changes were merged into fork main."
+          else
+            git merge --abort || true
+            git switch --force-create automation/upstream-sync upstream/main
+            git push --force origin automation/upstream-sync
+            existing="$(gh pr list --base main --head automation/upstream-sync --json number --jq 'length')"
+            if [ "$existing" = "0" ]; then
+              gh pr create \
+                --base main \
+                --head automation/upstream-sync \
+                --title "Upstream sync needs conflict resolution" \
+                --body "This PR contains the latest TeamBitChord/BitChord-PC main branch. Automatic merging found conflicts with this fork, so please resolve them here. The source sync workflow will continue checking upstream daily."
+            fi
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Upstream changes conflict with fork changes. A PR was opened for review."
+          fi
+
+      - name: Start the desktop build
+        if: steps.sync.outputs.updated == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run desktop.yml --ref main
