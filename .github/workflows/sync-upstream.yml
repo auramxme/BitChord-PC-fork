@@ -23,11 +23,16 @@ jobs:
       updated: ${{ steps.sync.outputs.updated }}
     steps:
       - name: Check out the fork
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
           token: ${{ github.token }}
+
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
 
       - name: Merge upstream changes safely
         id: sync
@@ -61,11 +66,27 @@ jobs:
           }
 
           if git merge --no-edit upstream/main; then
-            gzip -dc automation/BitChord-1.11.1-source.patch.gz > /tmp/bitchord-1.11.1.patch
+            cat automation/BitChord-1.11.1-source.patch.gz.b64.part* > /tmp/bitchord-1.11.1.patch.gz.b64
+            base64 --decode /tmp/bitchord-1.11.1.patch.gz.b64 > /tmp/bitchord-1.11.1.patch.gz
+            gzip -dc /tmp/bitchord-1.11.1.patch.gz > /tmp/bitchord-1.11.1.patch
             if git apply --3way --check /tmp/bitchord-1.11.1.patch; then
+              # Give each accepted upstream sync a new SemVer patch version so
+              # installed copies can discover a strictly newer GitHub release.
+              node <<'NODE'
+          const fs = require('node:fs');
+          const path = 'desktop/package.json';
+          const pkg = JSON.parse(fs.readFileSync(path, 'utf8'));
+          const match = /^(\\d+)\\.(\\d+)\\.(\\d+)$/.exec(pkg.version);
+          if (!match) throw new Error('Unexpected desktop version: ' + pkg.version);
+          pkg.version = `${match[1]}.${match[2]}.${Number(match[3]) + 1}`;
+          fs.writeFileSync(path, JSON.stringify(pkg, null, 2) + '\\n');
+          console.log('Next desktop version: ' + pkg.version);
+          NODE
+              git add desktop/package.json
+              git commit -m "chore(desktop): bump version for upstream sync"
               git push origin HEAD:main
               echo "updated=true" >> "$GITHUB_OUTPUT"
-              echo "Upstream changes merged and the feature patch still applies."
+              echo "Upstream changes merged, feature patch applies, and version bumped."
             else
               echo "::warning::Upstream changed files touched by the feature patch; holding for review."
               open_sync_pr
@@ -83,7 +104,7 @@ jobs:
             fi
             echo "updated=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Start the desktop build
+      - name: Start the desktop build and release
         if: steps.sync.outputs.updated == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
