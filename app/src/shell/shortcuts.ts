@@ -6,7 +6,7 @@ export const SHORTCUT_ACTIONS = [
   { id: 'previous', label: 'Previous track', description: 'Go to the previous track' },
   { id: 'lyrics', label: 'Toggle lyrics', description: 'Open or close the lyrics panel' },
   { id: 'mute', label: 'Mute', description: 'Toggle audio mute' },
-  { id: 'fullScreen', label: 'Full-screen player', description: 'Open or close the full-screen player' },
+  { id: 'fullScreen', label: 'Full-screen player', description: 'Open or close the full-screen player' },\n  { id: 'miniPlayer', label: 'Floating mini-player', description: 'Show or hide the separate floating player window' },
 ] as const;
 
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number]['id'];
@@ -18,7 +18,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBindings = {
   previous: 'Ctrl+ArrowLeft',
   lyrics: 'l',
   mute: 'm',
-  fullScreen: 'f',
+  fullScreen: 'f',\n  miniPlayer: 'Ctrl+Shift+m',
 };
 
 const MODIFIER_ORDER = ['Ctrl', 'Alt', 'Shift', 'Meta'] as const;
