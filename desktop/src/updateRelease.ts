@@ -4,12 +4,11 @@
  * of its installers this machine takes. updates.ts does the fetching,
  * downloading and installing.
  *
- * Releases come from this repository only (TeamBitChord/BitChord-PC): the
- * Android app's releases in kushagrasinghx/BitChord carry their own
- * version numbers and never a desktop installer to update to.
+ * Releases come from the customized desktop fork so updates retain its
+ * desktop-specific fixes and features.
  */
 
-export const UPDATE_REPO = 'TeamBitChord/BitChord-PC';
+export const UPDATE_REPO = 'auramxme/BitChord-PC-fork';
 export const LATEST_RELEASE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 export const RELEASES_PAGE = `https://github.com/${UPDATE_REPO}/releases/latest`;
 
