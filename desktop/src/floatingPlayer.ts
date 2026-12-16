@@ -73,3 +73,7 @@ export function sendFloatingPlayerVisibility(): void {
     mainWindow.webContents.send('bitchord-floating:visibility', Boolean(floatingWindow && !floatingWindow.isDestroyed() && floatingWindow.isVisible()));
   }
 }
+
+export function closeFloatingPlayer(): void {
+  if (floatingWindow && !floatingWindow.isDestroyed()) floatingWindow.close();
+}
