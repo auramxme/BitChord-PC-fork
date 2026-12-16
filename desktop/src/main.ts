@@ -325,6 +325,7 @@ function createMainWindow(): void {
 
   mainWindow.on('closed', () => {
     mainWindow = null;
+    setFloatingPlayerMainWindow(null);
     discord.allPagesClosed();
     // Sign-in windows don't outlive the player (macOS keeps the app itself running).
     for (const { id } of browserWindows()) closeBrowserWindow(id);
@@ -384,6 +385,27 @@ app.whenReady().then(async () => {
   protocol.handle(THUMB_SCHEME, (request) => handleLocalThumbRequest(request));
   installHeaderRules();
   serveBridge();
+  setFloatingPlayerOrigin(PAGE_ORIGIN);
+  ipcMain.handle('bitchord-floating:toggle', (event) => {
+    if (!fromPage(event)) return false;
+    toggleFloatingPlayer();
+    return true;
+  });
+  ipcMain.on('bitchord-floating:snapshot', (event, snapshot: unknown) => {
+    if (fromPage(event) && snapshot && typeof snapshot === 'object') sendFloatingPlayerSnapshot(snapshot);
+  });
+  ipcMain.on('bitchord-floating:command', (event, command: unknown) => {
+    if (!isFloatingPlayerSender(event.sender.id) || !command || typeof command !== 'object') return;
+    const action = (command as { action?: unknown }).action;
+    if (action === 'close') closeFloatingPlayer();
+    else if (['togglePlay', 'next', 'previous', 'lyrics'].includes(String(action))) {
+      if (action === 'lyrics' && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.show();
+        mainWindow.focus();
+      }
+      sendFloatingPlayerCommand({ action });
+    }
+  });
   await serveDesktopSettings();
   // BitChord Connect: phones running BitChord on this network (connect/manager.ts).
   serveConnect(() => mainWindow, fromPage);
