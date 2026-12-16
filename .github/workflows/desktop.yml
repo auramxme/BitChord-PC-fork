@@ -57,6 +57,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Apply BitChord 1.11.1 source fixes
         run: |
