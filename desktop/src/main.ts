@@ -35,7 +35,7 @@ import {
 } from './exclusiveAudio';
 import { serveConnect } from './connect/ipc';
 import { serveUpdates } from './updates';
-import { isFloatingPlayerSender, sendFloatingPlayerCommand, sendFloatingPlayerSnapshot, setFloatingPlayerMainWindow, setFloatingPlayerOrigin, toggleFloatingPlayer } from './floatingPlayer';
+import { closeFloatingPlayer, isFloatingPlayerSender, sendFloatingPlayerCommand, sendFloatingPlayerSnapshot, setFloatingPlayerMainWindow, setFloatingPlayerOrigin, toggleFloatingPlayer } from './floatingPlayer';
 
 
 /**
