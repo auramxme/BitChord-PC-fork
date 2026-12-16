@@ -232,6 +232,13 @@ interface DesktopApi {
     onTrayRpc?(callback: (request: TrayRpcRequest) => void): () => void;
     sendTrayRpcResult?(result: TrayRpcResult): void;
   };
+  floatingPlayer?: {
+    toggle(): Promise<boolean>;
+    sendSnapshot(snapshot: unknown): void;
+    command(action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close'): void;
+    onSnapshot(callback: (snapshot: unknown) => void): () => void;
+    onCommand(callback: (command: { action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close' }) => void): () => void;
+  };
   windowControls?: WindowControls;
   window?: DesktopWindow;
   openExternal?(url: string): void;
