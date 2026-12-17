@@ -282,7 +282,8 @@ function createMainWindow(): void {
     },
   });
 
-  setFloatingPlayerMainWindow(mainWindow);\n  mainWindow.once('ready-to-show', () => mainWindow?.show());
+  setFloatingPlayerMainWindow(mainWindow);
+  mainWindow.once('ready-to-show', () => mainWindow?.show());
   thumbar?.attach(mainWindow);
   attachTrayWindow(mainWindow);
 
