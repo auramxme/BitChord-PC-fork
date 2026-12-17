@@ -19,13 +19,13 @@ export type KaraokeMessage =
   | { type: 'level'; value: number }
   | { type: 'track'; id: string }
   | { type: 'window'; id: string; index: number; start: number; values: Uint8Array; frames: number }
-  | { type: 'anchor'; trackSec: number; ctxSec: number; playing: boolean };
+  | { type: 'anchor'; trackSec: number; ctxSec: number; playing: boolean; rate: number };
 
 class KaraokeProcessor extends AudioWorkletProcessor {
   private readonly cut = new VocalCut();
   private readonly store = new MaskStore();
   private track = '';
-  private anchor = { trackSec: 0, ctxSec: 0, playing: false };
+  private anchor = { trackSec: 0, ctxSec: 0, playing: false, rate: 1 };
   private input = new Float32Array(256);
   private output = new Float32Array(256);
 
@@ -36,7 +36,7 @@ class KaraokeProcessor extends AudioWorkletProcessor {
       if (m.type === 'level') this.cut.level = m.value;
       else if (m.type === 'anchor') {
         const elapsed = m.ctxSec - this.anchor.ctxSec;
-        const expected = this.anchor.trackSec + (this.anchor.playing ? elapsed : 0);
+        const expected = this.anchor.trackSec + (this.anchor.playing ? elapsed * this.anchor.rate : 0);
         if (Math.abs(m.trackSec - expected) > 0.35) this.cut.reset(Math.round(m.trackSec * sampleRate));
         this.anchor = m;
       } else if (m.type === 'track') {
@@ -71,7 +71,7 @@ class KaraokeProcessor extends AudioWorkletProcessor {
     this.cut.process(this.input, frames, this.output, (centre, channel, into) =>
       store.maskAt(centre, sampleRate, channel, into),
     );
-    if (Math.round(currentTime * sampleRate) % sampleRate < frames) store.dropBefore(trackSec - 2);
+    store.dropBefore(trackSec - 2);
     for (let i = 0; i < frames; i++) {
       sink[0]![i] = this.output[i * 2]!;
       sink[1]![i] = this.output[i * 2 + 1]!;
