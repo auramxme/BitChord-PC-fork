@@ -19,14 +19,13 @@ export type KaraokeMessage =
   | { type: 'level'; value: number }
   | { type: 'track'; id: string }
   | { type: 'window'; id: string; index: number; start: number; values: Uint8Array; frames: number }
-  | { type: 'anchor'; trackSec: number; ctxSec: number };
+  | { type: 'anchor'; trackSec: number; ctxSec: number; playing: boolean };
 
 class KaraokeProcessor extends AudioWorkletProcessor {
   private readonly cut = new VocalCut();
   private readonly store = new MaskStore();
   private track = '';
-  private anchor = { trackSec: 0, ctxSec: 0 };
-  private fed = 0;
+  private anchor = { trackSec: 0, ctxSec: 0, playing: false };
   private input = new Float32Array(256);
   private output = new Float32Array(256);
 
@@ -35,10 +34,15 @@ class KaraokeProcessor extends AudioWorkletProcessor {
     this.port.onmessage = (e: MessageEvent<KaraokeMessage>) => {
       const m = e.data;
       if (m.type === 'level') this.cut.level = m.value;
-      else if (m.type === 'anchor') this.anchor = m;
-      else if (m.type === 'track') {
+      else if (m.type === 'anchor') {
+        const elapsed = m.ctxSec - this.anchor.ctxSec;
+        const expected = this.anchor.trackSec + (this.anchor.playing ? elapsed : 0);
+        if (Math.abs(m.trackSec - expected) > 0.35) this.cut.reset(Math.round(m.trackSec * sampleRate));
+        this.anchor = m;
+      } else if (m.type === 'track') {
         this.track = m.id;
         this.store.clear();
+        this.cut.reset(Math.round(this.anchor.trackSec * sampleRate));
       } else if (m.id === this.track) this.store.add(m.index, m);
     };
   }
@@ -63,14 +67,11 @@ class KaraokeProcessor extends AudioWorkletProcessor {
       this.input[i * 2 + 1] = right[i]!;
     }
     const trackSec = this.anchor.trackSec + (currentTime - this.anchor.ctxSec);
-    const offset = Math.round(trackSec * sampleRate) - this.fed;
     const store = this.store;
-    this.cut.process(this.input, frames, this.output, (centre, channel, into) => {
-      const sample = centre + offset;
-      return sample >= 0 && store.maskAt(sample, sampleRate, channel, into);
-    });
-    this.fed += frames;
-    if (this.fed % (sampleRate | 0) < frames) store.dropBefore(trackSec - 2);
+    this.cut.process(this.input, frames, this.output, (centre, channel, into) =>
+      store.maskAt(centre, sampleRate, channel, into),
+    );
+    if (Math.round(currentTime * sampleRate) % sampleRate < frames) store.dropBefore(trackSec - 2);
     for (let i = 0; i < frames; i++) {
       sink[0]![i] = this.output[i * 2]!;
       sink[1]![i] = this.output[i * 2 + 1]!;
