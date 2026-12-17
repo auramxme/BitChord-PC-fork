@@ -184,7 +184,14 @@ async function install(): Promise<boolean> {
       const installer = spawn(file, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' });
       installer.once('error', (error) => {
         installStarted = false;
-        setDownload({ state: 'failed', message: `Could not start the installer: ${error.message}` });
+        autoInstallAttempted = false;
+        // Keep the verified installer staged so the user can retry manually or
+        // the next normal app exit can attempt installation again.
+        setDownload({ state: 'ready' });
+        push({
+          ...snapshot(),
+          download: { state: 'failed', message: `Could not start the installer: ${error.message}` },
+        });
       });
       installer.once('spawn', () => {
         installer.unref();
