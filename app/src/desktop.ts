@@ -235,7 +235,7 @@ interface DesktopApi {
   floatingPlayer?: {
     toggle(): Promise<boolean>;
     sendSnapshot(snapshot: unknown): void;
-    command(action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close'): void;
+    command(action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close', positionSec?: number): void;
     onSnapshot(callback: (snapshot: unknown) => void): () => void;
     onCommand(callback: (command: { action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close' }) => void): () => void;
   };
