@@ -237,7 +237,7 @@ interface DesktopApi {
     sendSnapshot(snapshot: unknown): void;
     command(action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close', positionSec?: number): void;
     onSnapshot(callback: (snapshot: unknown) => void): () => void;
-    onCommand(callback: (command: { action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close' }) => void): () => void;
+    onCommand(callback: (command: { action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close' | 'seek'; positionSec?: number }) => void): () => void;
   };
   windowControls?: WindowControls;
   window?: DesktopWindow;
