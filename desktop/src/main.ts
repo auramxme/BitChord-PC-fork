@@ -399,7 +399,12 @@ app.whenReady().then(async () => {
     if (!isFloatingPlayerSender(event.sender.id) || !command || typeof command !== 'object') return;
     const action = (command as { action?: unknown }).action;
     if (action === 'close') closeFloatingPlayer();
-    else if (['togglePlay', 'next', 'previous', 'lyrics'].includes(String(action))) {
+    else if (action === 'seek') {
+      const positionSec = (command as { positionSec?: unknown }).positionSec;
+      if (typeof positionSec === 'number' && Number.isFinite(positionSec) && positionSec >= 0) {
+        sendFloatingPlayerCommand({ action, positionSec });
+      }
+    } else if (['togglePlay', 'next', 'previous', 'lyrics'].includes(String(action))) {
       if (action === 'lyrics' && mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.show();
         mainWindow.focus();
