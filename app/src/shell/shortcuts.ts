@@ -19,7 +19,8 @@ export const DEFAULT_SHORTCUTS: ShortcutBindings = {
   previous: 'Ctrl+ArrowLeft',
   lyrics: 'l',
   mute: 'm',
-  fullScreen: 'f',\n  miniPlayer: 'Ctrl+Shift+m',
+  fullScreen: 'f',
+  miniPlayer: 'Ctrl+Shift+m',
 };
 
 const MODIFIER_ORDER = ['Ctrl', 'Alt', 'Shift', 'Meta'] as const;
