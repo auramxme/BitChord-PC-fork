@@ -91,6 +91,7 @@ export function checkForUpdate(): Promise<void> {
       push(snapshot());
       // Download verified release assets in the background; installing is deferred
       // until the user exits BitChord so playback is never interrupted.
+      if (next) void startDownload();
     } catch {
       // Offline or rate-limited: try again at the next check.
     } finally {
