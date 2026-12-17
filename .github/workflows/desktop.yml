@@ -58,12 +58,17 @@ jobs:
 
       - name: Apply BitChord 1.11.1 source fixes
         run: |
-          cat automation/BitChord-1.11.1-source.patch.gz.b64.part* > /tmp/bitchord-1.11.1.patch.gz.b64
-          python3 -c "import base64; from pathlib import Path; Path('/tmp/bitchord-1.11.1.patch.gz').write_bytes(base64.b64decode(Path('/tmp/bitchord-1.11.1.patch.gz.b64').read_bytes()))"
-          gzip -dc /tmp/bitchord-1.11.1.patch.gz > /tmp/bitchord-1.11.1.patch
+          # Keep temporary files in the checked-out workspace. Git Bash translates
+          # /tmp for shell tools, but Python on Windows treats it as a literal path.
+          patch_b64=".bitchord-1.11.1.patch.gz.b64"
+          patch_gz=".bitchord-1.11.1.patch.gz"
+          patch_file=".bitchord-1.11.1.patch"
+          trap 'rm -f "$patch_b64" "$patch_gz" "$patch_file"' EXIT
+          cat automation/BitChord-1.11.1-source.patch.gz.b64.part* > "$patch_b64"
+          python3 -c "import base64,gzip; from pathlib import Path; src=Path('.bitchord-1.11.1.patch.gz.b64'); Path('.bitchord-1.11.1.patch').write_bytes(gzip.decompress(base64.b64decode(src.read_bytes())))"
           # This branch owns the configurable shortcut handler; the archived overlay's
           # older hard-coded handler must not overwrite or conflict with it.
-          git apply --3way --verbose --exclude=app/src/shell/useKeyboardShortcuts.ts /tmp/bitchord-1.11.1.patch
+          git apply --3way --verbose --exclude=app/src/shell/useKeyboardShortcuts.ts "$patch_file"
 
 
       # The pnpm version comes from package.json's packageManager.
