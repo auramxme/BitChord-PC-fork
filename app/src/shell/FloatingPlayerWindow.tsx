@@ -44,8 +44,8 @@ export function FloatingPlayerWindow() {
     if (isSnapshot(value)) setSnapshot(value);
   }), []);
 
-  const send = (action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close') =>
-    desktop?.floatingPlayer?.command(action);
+  const send = (action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close', positionSec?: number) =>
+    desktop?.floatingPlayer?.command(action, positionSec);
   const progress = snapshot.durationSec > 0
     ? Math.min(100, Math.max(0, snapshot.positionSec / snapshot.durationSec * 100))
     : 0;
@@ -65,9 +65,17 @@ export function FloatingPlayerWindow() {
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{snapshot.title ?? 'Nothing playing'}</div>
           <div className="truncate text-xs text-white/55">{snapshot.artist ?? 'Choose a track in BitChord'}</div>
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/15">
-            <div className="h-full rounded-full bg-white/80 transition-[width] duration-300" style={{ width: `${progress}%` }} />
-          </div>
+          <input
+            aria-label="Seek playback position"
+            type="range"
+            min={0}
+            max={Math.max(0, snapshot.durationSec)}
+            step={0.1}
+            value={Math.min(snapshot.durationSec, Math.max(0, snapshot.positionSec))}
+            disabled={!snapshot.durationSec}
+            onChange={(event) => send('seek', Number(event.currentTarget.value))}
+            className="mt-2 h-1 w-full cursor-pointer accent-white disabled:cursor-default disabled:opacity-40"
+          />
           <div className="mt-1 flex justify-between text-[10px] tabular-nums text-white/40">
             <span>{time(snapshot.positionSec)}</span><span>{time(snapshot.durationSec)}</span>
           </div>
