@@ -69,13 +69,15 @@ export function AppShell() {
     publish();
     const unsubscribePlayer = usePlayer.subscribe(publish);
     const timer = window.setInterval(publish, 500);
-    const unsubscribeCommands = api.onCommand(({ action }) => {
+    const unsubscribeCommands = api.onCommand(({ action, positionSec }) => {
       const player = usePlayer.getState();
       if (action === 'togglePlay') player.togglePlay();
       else if (action === 'next') player.next();
       else if (action === 'previous') player.previous();
       else if (action === 'lyrics') {
         useUi.getState().toggleSidePanel('lyrics');
+      } else if (action === 'seek' && typeof positionSec === 'number' && Number.isFinite(positionSec)) {
+        player.seek(Math.max(0, Math.min(positionSec, player.nowPlaying?.durationSec ?? positionSec)));
       }
     });
     return () => {
