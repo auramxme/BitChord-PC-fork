@@ -44,7 +44,7 @@ export function FloatingPlayerWindow() {
     if (isSnapshot(value)) setSnapshot(value);
   }), []);
 
-  const send = (action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close', positionSec?: number) =>
+  const send = (action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close' | 'seek', positionSec?: number) =>
     desktop?.floatingPlayer?.command(action, positionSec);
   const progress = snapshot.durationSec > 0
     ? Math.min(100, Math.max(0, snapshot.positionSec / snapshot.durationSec * 100))
