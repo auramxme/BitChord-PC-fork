@@ -2,8 +2,8 @@ name: Sync upstream and rebuild
 
 on:
   schedule:
-    # Check the upstream BitChord source once each day.
-    - cron: "17 6 * * *"
+    # Check upstream every six hours so developer updates reach the fork promptly.
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions:

@@ -35,6 +35,7 @@ import {
 } from './exclusiveAudio';
 import { serveConnect } from './connect/ipc';
 import { serveUpdates } from './updates';
+import { closeFloatingPlayer, isFloatingPlayerSender, sendFloatingPlayerCommand, sendFloatingPlayerSnapshot, setFloatingPlayerMainWindow, setFloatingPlayerOrigin, toggleFloatingPlayer } from './floatingPlayer';
 
 
 /**
@@ -281,6 +282,7 @@ function createMainWindow(): void {
     },
   });
 
+  setFloatingPlayerMainWindow(mainWindow);
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   thumbar?.attach(mainWindow);
   attachTrayWindow(mainWindow);
@@ -324,6 +326,7 @@ function createMainWindow(): void {
 
   mainWindow.on('closed', () => {
     mainWindow = null;
+    setFloatingPlayerMainWindow(null);
     discord.allPagesClosed();
     // Sign-in windows don't outlive the player (macOS keeps the app itself running).
     for (const { id } of browserWindows()) closeBrowserWindow(id);
@@ -383,6 +386,32 @@ app.whenReady().then(async () => {
   protocol.handle(THUMB_SCHEME, (request) => handleLocalThumbRequest(request));
   installHeaderRules();
   serveBridge();
+  setFloatingPlayerOrigin(PAGE_ORIGIN);
+  ipcMain.handle('bitchord-floating:toggle', (event) => {
+    if (!fromPage(event)) return false;
+    toggleFloatingPlayer();
+    return true;
+  });
+  ipcMain.on('bitchord-floating:snapshot', (event, snapshot: unknown) => {
+    if (fromPage(event) && snapshot && typeof snapshot === 'object') sendFloatingPlayerSnapshot(snapshot);
+  });
+  ipcMain.on('bitchord-floating:command', (event, command: unknown) => {
+    if (!isFloatingPlayerSender(event.sender.id) || !command || typeof command !== 'object') return;
+    const action = (command as { action?: unknown }).action;
+    if (action === 'close') closeFloatingPlayer();
+    else if (action === 'seek') {
+      const positionSec = (command as { positionSec?: unknown }).positionSec;
+      if (typeof positionSec === 'number' && Number.isFinite(positionSec) && positionSec >= 0) {
+        sendFloatingPlayerCommand({ action, positionSec });
+      }
+    } else if (['togglePlay', 'next', 'previous', 'lyrics'].includes(String(action))) {
+      if (action === 'lyrics' && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.show();
+        mainWindow.focus();
+      }
+      sendFloatingPlayerCommand({ action });
+    }
+  });
   await serveDesktopSettings();
   // BitChord Connect: phones running BitChord on this network (connect/manager.ts).
   serveConnect(() => mainWindow, fromPage);

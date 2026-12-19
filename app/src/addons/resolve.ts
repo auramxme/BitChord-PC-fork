@@ -183,6 +183,10 @@ async function matchAndStream(
   const name = addonName(source);
   // Refreshes the stored policy (auth, quality choices) from the cached manifest, as the phone does per request.
   void client.manifest().then((m) => recordPolicy(source.id, m), () => {});
+  // Keep the best below-request stream across query variants. A weaker first
+  // query must not prevent the title-only / alternate-script query from finding
+  // a better playable copy.
+  let floor: ResolvedAddonStream | null = null;
   for (const query of queries(target)) {
     if (signal?.aborted) return null;
     let found: AddonTrack[];
@@ -208,7 +212,6 @@ async function matchAndStream(
     }
     if (!matches.length) continue;
 
-    let floor: ResolvedAddonStream | null = null;
     for (const match of preferred(matches, target, strict ? Math.max(SAME_RECORDING_SEC, slack) : SAME_RECORDING_SEC).slice(0, STREAM_ATTEMPTS)) {
       if (signal?.aborted) return null;
       const stream = await streamOf(source, match.id);
@@ -223,9 +226,8 @@ async function matchAndStream(
       trackLog.d(`${name} offered ${summary(served)} for '${match.title}'; looking further`);
       if (!floor || isBetter(served, floor.format)) floor = { ...stream, belowRequest: true };
     }
-    return floor;
   }
-  return null;
+  return floor;
 }
 
 /**
