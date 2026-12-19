@@ -66,7 +66,8 @@ class KaraokeProcessor extends AudioWorkletProcessor {
       this.input[i * 2] = left[i]!;
       this.input[i * 2 + 1] = right[i]!;
     }
-    const trackSec = this.anchor.trackSec + (currentTime - this.anchor.ctxSec);
+    const elapsed = Math.max(0, currentTime - this.anchor.ctxSec);
+    const trackSec = this.anchor.trackSec + (this.anchor.playing ? elapsed * this.anchor.rate : 0);
     const store = this.store;
     this.cut.process(this.input, frames, this.output, (centre, channel, into) =>
       store.maskAt(centre, sampleRate, channel, into),
