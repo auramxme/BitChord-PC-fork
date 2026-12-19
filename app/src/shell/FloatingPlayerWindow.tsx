@@ -40,6 +40,7 @@ function time(value: number): string {
 /** The isolated Electron floating window. Playback remains owned by the main app renderer. */
 export function FloatingPlayerWindow() {
   const [snapshot, setSnapshot] = useState<Snapshot>(empty);
+  const [seekDraft, setSeekDraft] = useState<number | null>(null);
   useEffect(() => desktop?.floatingPlayer?.onSnapshot((value) => {
     if (isSnapshot(value)) setSnapshot(value);
   }), []);
@@ -71,9 +72,19 @@ export function FloatingPlayerWindow() {
             min={0}
             max={Math.max(0, snapshot.durationSec)}
             step={0.1}
-            value={Math.min(snapshot.durationSec, Math.max(0, snapshot.positionSec))}
+            value={Math.min(snapshot.durationSec, Math.max(0, seekDraft ?? snapshot.positionSec))}
             disabled={!snapshot.durationSec}
-            onChange={(event) => send('seek', Number(event.currentTarget.value))}
+            onPointerDown={(event) => setSeekDraft(Number(event.currentTarget.value))}
+            onChange={(event) => setSeekDraft(Number(event.currentTarget.value))}
+            onPointerUp={() => {
+              if (seekDraft !== null) send('seek', seekDraft);
+              setSeekDraft(null);
+            }}
+            onPointerCancel={() => setSeekDraft(null)}
+            onKeyUp={() => {
+              if (seekDraft !== null) send('seek', seekDraft);
+              setSeekDraft(null);
+            }}
             className="mt-2 h-1 w-full cursor-pointer accent-white disabled:cursor-default disabled:opacity-40"
           />
           <div className="mt-1 flex justify-between text-[10px] tabular-nums text-white/40">
