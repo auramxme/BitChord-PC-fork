@@ -76,13 +76,13 @@ export function FloatingPlayerWindow() {
             disabled={!snapshot.durationSec}
             onPointerDown={(event) => setSeekDraft(Number(event.currentTarget.value))}
             onChange={(event) => setSeekDraft(Number(event.currentTarget.value))}
-            onPointerUp={() => {
-              if (seekDraft !== null) send('seek', seekDraft);
+            onPointerUp={(event) => {
+              send('seek', Number(event.currentTarget.value));
               setSeekDraft(null);
             }}
             onPointerCancel={() => setSeekDraft(null)}
-            onKeyUp={() => {
-              if (seekDraft !== null) send('seek', seekDraft);
+            onKeyUp={(event) => {
+              send('seek', Number(event.currentTarget.value));
               setSeekDraft(null);
             }}
             className="mt-2 h-1 w-full cursor-pointer accent-white disabled:cursor-default disabled:opacity-40"
