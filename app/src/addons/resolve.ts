@@ -193,8 +193,10 @@ async function matchAndStream(
     try {
       found = await client.search(query, target.title, target.artist ?? '');
     } catch (error) {
-      trackLog.w(`${name}: search failed: ${describe(error)}`);
-      return null;
+      trackLog.w(`${name}: search failed for query '${query}': ${describe(error)}`);
+      // A failed query variant must not suppress the remaining title/artist variants.
+      // Addon search backends can reject one query while accepting a simpler fallback.
+      continue;
     }
     const usable = found.filter((r) => r.id && r.title).slice(0, MATCH_CANDIDATES);
     usable.forEach((row) => remember(source.id, row));
