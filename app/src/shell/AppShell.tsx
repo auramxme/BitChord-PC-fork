@@ -11,7 +11,9 @@ import { config } from '@/config';
 import { useExtension } from '@/extension/useExtension';
 import { isMobileBrowser } from '@/lib/platform';
 import { useUi } from '@/state/ui';
-import { usePlayer, getPlayhead } from '@/state/player';
+import { usePlayer, getPlayhead, getAudioOutputDelaySec } from '@/state/player';
+import { adjustedLyricsPositionMs, useLyricsSettings } from '@/lyrics/settings';
+import { useLyrics } from '@/lyrics/useLyrics';
 import { desktop } from '@/desktop';
 import { startConfigSync } from '@/desktopConfigSync';
 import { useDesktopPlaybackSync } from '@/desktopPlaybackSync';
@@ -49,6 +51,8 @@ function FullScreenHost() {
 export function AppShell() {
   const navigate = useNavigate();
   useKeyboardShortcuts();
+  const lyrics = useLyrics();
+  const lyricsOffsetMs = useLyricsSettings((s) => s.offsetMs);
   // The floating window is a separate renderer; mirror only the compact player snapshot
   // and route its controls back to the single authoritative player store.
   useEffect(() => {
@@ -64,6 +68,13 @@ export function AppShell() {
         status: state.status,
         positionSec: playhead?.sec ?? 0,
         durationSec: state.nowPlaying?.durationSec ?? 0,
+        lyricsVideoId: state.nowPlaying?.videoId ?? null,
+        lyricsTtml: lyrics.data?.ttml ?? null,
+        lyricsPositionMs: adjustedLyricsPositionMs(
+          Math.trunc(Math.max(0, (playhead?.sec ?? 0) - getAudioOutputDelaySec()) * 1000),
+          lyricsOffsetMs,
+        ),
+        lyricsSampledAtMs: Date.now(),
       });
     };
     publish();
