@@ -96,7 +96,7 @@ export function AppShell() {
       unsubscribeCommands();
       window.clearInterval(timer);
     };
-  }, []);
+  }, [lyrics.data?.ttml, lyricsOffsetMs]);
   useDiscordPresence();
   // Listen Together: pick a party back up after a reload, and keep the player in step with it.
   useEffect(() => {
