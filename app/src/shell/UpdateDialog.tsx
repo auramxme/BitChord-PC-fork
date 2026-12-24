@@ -60,7 +60,7 @@ export function UpdateDialog({ snapshot, onClose }: { snapshot: UpdateSnapshot; 
       <DialogButton onClick={() => void updates?.cancel()}>Cancel</DialogButton>
     ) : download.state === 'ready' ? (
       <>
-        <DialogButton onClick={onClose}>Later</DialogButton>
+        <DialogButton onClick={onClose}>{snapshot.installKind === 'nsis' ? 'Close' : 'Later'}</DialogButton>
         <DialogButton tone="primary" autoFocus onClick={() => void updates?.install()}>
           Install Now
         </DialogButton>

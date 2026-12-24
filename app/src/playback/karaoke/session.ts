@@ -91,7 +91,7 @@ export function startKaraoke(): () => void {
   function anchor() {
     const audio = route?.audio;
     if (!audio || !ctx) return;
-    post({ type: 'anchor', trackSec: audio.currentTime, ctxSec: ctx.currentTime });
+    post({ type: 'anchor', trackSec: audio.currentTime, ctxSec: ctx.currentTime, playing: !audio.paused, rate: audio.playbackRate });
   }
 
   let route: Awaited<ReturnType<typeof karaokeRoute>> = null;

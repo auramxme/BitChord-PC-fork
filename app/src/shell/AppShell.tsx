@@ -11,6 +11,10 @@ import { config } from '@/config';
 import { useExtension } from '@/extension/useExtension';
 import { isMobileBrowser } from '@/lib/platform';
 import { useUi } from '@/state/ui';
+import { usePlayer, getPlayhead, getAudioOutputDelaySec } from '@/state/player';
+import { adjustedLyricsPositionMs, useLyricsSettings } from '@/lyrics/settings';
+import { useLyrics } from '@/lyrics/useLyrics';
+import { desktop } from '@/desktop';
 import { startConfigSync } from '@/desktopConfigSync';
 import { useDesktopPlaybackSync } from '@/desktopPlaybackSync';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
@@ -47,6 +51,52 @@ function FullScreenHost() {
 export function AppShell() {
   const navigate = useNavigate();
   useKeyboardShortcuts();
+  const lyrics = useLyrics();
+  const lyricsOffsetMs = useLyricsSettings((s) => s.offsetMs);
+  // The floating window is a separate renderer; mirror only the compact player snapshot
+  // and route its controls back to the single authoritative player store.
+  useEffect(() => {
+    const api = desktop?.floatingPlayer;
+    if (!api) return;
+    const publish = () => {
+      const state = usePlayer.getState();
+      const playhead = getPlayhead();
+      api.sendSnapshot({
+        title: state.nowPlaying?.title ?? null,
+        artist: state.nowPlaying?.artist ?? null,
+        artworkUrl: state.nowPlaying?.artworkUrl ?? null,
+        status: state.status,
+        positionSec: playhead?.sec ?? 0,
+        durationSec: state.nowPlaying?.durationSec ?? 0,
+        lyricsVideoId: state.nowPlaying?.videoId ?? null,
+        lyricsTtml: lyrics.data?.ttml ?? null,
+        lyricsPositionMs: adjustedLyricsPositionMs(
+          Math.trunc(Math.max(0, (playhead?.sec ?? 0) - getAudioOutputDelaySec()) * 1000),
+          lyricsOffsetMs,
+        ),
+        lyricsSampledAtMs: Date.now(),
+      });
+    };
+    publish();
+    const unsubscribePlayer = usePlayer.subscribe(publish);
+    const timer = window.setInterval(publish, 500);
+    const unsubscribeCommands = api.onCommand(({ action, positionSec }) => {
+      const player = usePlayer.getState();
+      if (action === 'togglePlay') player.togglePlay();
+      else if (action === 'next') player.next();
+      else if (action === 'previous') player.previous();
+      else if (action === 'lyrics') {
+        useUi.getState().toggleSidePanel('lyrics');
+      } else if (action === 'seek' && typeof positionSec === 'number' && Number.isFinite(positionSec)) {
+        player.seek(Math.max(0, Math.min(positionSec, player.nowPlaying?.durationSec ?? positionSec)));
+      }
+    });
+    return () => {
+      unsubscribePlayer();
+      unsubscribeCommands();
+      window.clearInterval(timer);
+    };
+  }, [lyrics.data?.ttml, lyricsOffsetMs]);
   useDiscordPresence();
   // Listen Together: pick a party back up after a reload, and keep the player in step with it.
   useEffect(() => {
