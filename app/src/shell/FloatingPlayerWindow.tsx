@@ -96,10 +96,16 @@ function FloatingLyrics({ snapshot }: { snapshot: Snapshot }) {
     return () => cancelAnimationFrame(frame);
   }, [snapshot.lyricsTtml, snapshot.lyricsVideoId, snapshot.lyricsPositionMs, snapshot.lyricsSampledAtMs, snapshot.status]);
 
-  if (!snapshot.lyricsTtml) {
-    return <div className="grid h-full place-items-center text-xs text-white/45">No synchronized lyrics available</div>;
-  }
-  return <div ref={host} className="h-full min-h-0 overflow-hidden" />;
+  return (
+    <div className="relative h-full min-h-0 overflow-hidden">
+      <div ref={host} className={snapshot.lyricsTtml ? "h-full min-h-0 overflow-hidden" : "hidden"} />
+      {!snapshot.lyricsTtml && (
+        <div className="absolute inset-0 grid place-items-center text-xs text-white/45">
+          No synchronized lyrics available
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** The isolated Electron floating window. Playback remains owned by the main app renderer. */
