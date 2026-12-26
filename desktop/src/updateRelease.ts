@@ -18,7 +18,7 @@ export interface UpdateAsset {
   url: string;
   size: number | null;
   /** SHA-256 GitHub published for the file, without the `sha256:` prefix. */
-  sha256: string | null;
+  sha256: string;
 }
 
 /** How this copy of the app was installed, which decides the installer it takes. */
@@ -87,12 +87,16 @@ export function pickAsset(assets: unknown, kind: InstallKind, arch: string): Upd
     if (typeof asset.name !== 'string' || typeof asset.browser_download_url !== 'string') return [];
     if (asset.state !== undefined && asset.state !== 'uploaded') return [];
     const digest = typeof asset.digest === 'string' ? asset.digest.replace(/^sha256:/, '') : null;
+    // Fail closed: never stage an installer without a GitHub-published SHA-256.
+    // Older assets remain accessible from the release page, but are not eligible
+    // for unattended in-app installation.
+    if (!digest || !/^[0-9a-f]{64}$/i.test(digest)) return [];
     return [
       {
         name: asset.name,
         url: asset.browser_download_url,
         size: typeof asset.size === 'number' ? asset.size : null,
-        sha256: digest && /^[0-9a-f]{64}$/i.test(digest) ? digest.toLowerCase() : null,
+        sha256: digest.toLowerCase(),
       },
     ];
   });
