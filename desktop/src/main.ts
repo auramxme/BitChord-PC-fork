@@ -35,6 +35,7 @@ import {
 } from './exclusiveAudio';
 import { serveConnect } from './connect/ipc';
 import { serveUpdates } from './updates';
+import { handleModelRequest, MODEL_SCHEME, serveModels } from './models';
 import { closeFloatingPlayer, isFloatingPlayerSender, sendFloatingPlayerCommand, sendFloatingPlayerSnapshot, setFloatingPlayerMainWindow, setFloatingPlayerOrigin, toggleFloatingPlayer } from './floatingPlayer';
 
 
@@ -77,6 +78,7 @@ protocol.registerSchemesAsPrivileged([
     scheme: THUMB_SCHEME,
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
   },
+  { scheme: MODEL_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 
 // Sites see Chrome; Google's sign-in windows keep Electron's own agent (windows.ts).
@@ -384,6 +386,7 @@ app.whenReady().then(async () => {
   serveDownloadedCovers();
   protocol.handle(LOCAL_SCHEME, (request) => handleLocalAudioRequest(request));
   protocol.handle(THUMB_SCHEME, (request) => handleLocalThumbRequest(request));
+  protocol.handle(MODEL_SCHEME, (request) => handleModelRequest(request));
   installHeaderRules();
   serveBridge();
   setFloatingPlayerOrigin(PAGE_ORIGIN);
@@ -417,6 +420,7 @@ app.whenReady().then(async () => {
   serveConnect(() => mainWindow, fromPage);
   // Software updates from TeamBitChord/BitChord-PC's releases (updates.ts).
   serveUpdates(() => mainWindow, fromPage);
+  serveModels(() => mainWindow, fromPage);
 
   // The app's own folder in the user's Music directory, and its JSON config.
   ipcMain.handle('bitchord-app:get-root', (event) => (fromPage(event) ? ensureAppFolders() : null));
