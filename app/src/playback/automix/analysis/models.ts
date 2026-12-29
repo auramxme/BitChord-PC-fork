@@ -169,6 +169,7 @@ export function beatSpectrogram(samples: Float32Array): { values: Float32Array; 
 const BEAT_MODEL = 'beat_this_final0_q8.onnx';
 let modelBase = '/models/';
 export function setModelBase(base: string) {
+  if (modelBase === base) return;
   modelBase = base;
   beatSession = null;
   vocalSession = null;
