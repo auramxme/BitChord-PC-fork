@@ -183,8 +183,20 @@ export interface ListedDownloadFile {
   coverUrl?: string | null;
 }
 
+export interface ModelsSnapshot {
+  files: { file: string; bytes: number; present: boolean }[];
+  downloading: number | null;
+  failed: string | null;
+}
+
 interface DesktopApi {
   platform: string;
+  models?: {
+    snapshot(): Promise<ModelsSnapshot | null>;
+    download(files: string[]): Promise<boolean>;
+    remove(): Promise<ModelsSnapshot>;
+    onChange(callback: (snapshot: ModelsSnapshot) => void): () => void;
+  };
   settings: {
     get(): Promise<DesktopSettings>;
     set(change: Partial<DesktopSettings>): Promise<DesktopSettings>;
