@@ -37,7 +37,12 @@ class KaraokeProcessor extends AudioWorkletProcessor {
       else if (m.type === 'anchor') {
         const elapsed = m.ctxSec - this.anchor.ctxSec;
         const expected = this.anchor.trackSec + (this.anchor.playing ? elapsed * this.anchor.rate : 0);
-        if (Math.abs(m.trackSec - expected) > 0.35) this.cut.reset(Math.round(m.trackSec * sampleRate));
+        // The worklet keeps processing while the media element is paused. Its sample
+        // counter therefore no longer follows track time; restart the overlap-add
+        // timeline on play/pause and rate changes as well as on an actual seek.
+        if (m.playing !== this.anchor.playing || m.rate !== this.anchor.rate || Math.abs(m.trackSec - expected) > 0.35) {
+          this.cut.reset(Math.round(m.trackSec * sampleRate));
+        }
         this.anchor = m;
       } else if (m.type === 'track') {
         this.track = m.id;
