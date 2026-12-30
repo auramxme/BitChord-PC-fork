@@ -134,6 +134,12 @@ async function startDownload(): Promise<void> {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      // Enforce the release's advertised size while streaming, before an oversized
+      // or misconfigured installer asset can consume unbounded disk space.
+      if (asset.size !== null && written + value.byteLength > asset.size) {
+        await reader.cancel().catch(() => {});
+        throw new Error('The download exceeds the expected installer size.');
+      }
       hash.update(value);
       written += value.byteLength;
       if (!out.write(value)) await once(out, 'drain');
