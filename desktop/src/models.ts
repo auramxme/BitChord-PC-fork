@@ -99,6 +99,12 @@ async function fetchOne(model: ModelFile, onBytes: (n: number) => void): Promise
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
+        // Stop oversized or misconfigured release assets before writing unbounded data
+        // to disk. The final exact-size and digest checks below still validate the file.
+        if (written + value.byteLength > model.bytes) {
+          await reader.cancel().catch(() => {});
+          throw new Error('the download exceeded the expected size');
+        }
         hash.update(value);
         written += value.byteLength;
         onBytes(value.byteLength);
