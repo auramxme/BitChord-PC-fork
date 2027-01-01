@@ -269,7 +269,16 @@ export function serveUpdates(window: () => BrowserWindow | null, fromPage: FromP
     if (installKind !== 'nsis' || download.state !== 'ready' || !readyFile || installStarted || autoInstallAttempted) return;
     event.preventDefault();
     autoInstallAttempted = true;
-    void install();
+    void install().catch((error: unknown) => {
+      // A synchronous setup failure must not leave the first quit permanently
+      // vetoed. Keep the verified installer available to the in-app retry path
+      // for this session, report the failure, then allow a normal shutdown.
+      setDownload({
+        state: 'failed',
+        message: error instanceof Error ? error.message : 'Could not start the automatic installer',
+      });
+      app.quit();
+    });
   });
 
   try {
