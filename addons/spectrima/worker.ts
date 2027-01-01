@@ -81,7 +81,7 @@ export default {
       if (!response.ok) {
         return errorResponse(response.status, response.status === 429
           ? 'Spectrima rate limit reached; try again later'
-          : `Spectrima search returned HTTP ${response.status}`);
+          : `Spectrima search returned HTTP ${response.status}`, response.headers.get('retry-after'));
       }
 
       let payload: unknown;
@@ -137,7 +137,7 @@ export default {
           ? 'Spectrima rate limit reached; try again later'
           : response.status === 404
             ? 'Track not found'
-            : `Spectrima playback lookup returned HTTP ${response.status}`);
+            : `Spectrima playback lookup returned HTTP ${response.status}`, response.headers.get('retry-after'));
       }
 
       let payload: unknown;
