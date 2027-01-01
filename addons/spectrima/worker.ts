@@ -40,8 +40,10 @@ async function upstream(path: string): Promise<Response> {
   });
 }
 
-function errorResponse(status: number, message: string): Response {
-  return json({ error: message }, status);
+function errorResponse(status: number, message: string, retryAfter?: string | null): Response {
+  const response = json({ error: message }, status);
+  if (retryAfter) response.headers.set('retry-after', retryAfter);
+  return response;
 }
 
 export default {
