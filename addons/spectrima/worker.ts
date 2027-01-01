@@ -9,7 +9,6 @@
  * upstream URL is temporary. Upstream 429 responses are passed through.
  */
 const API_ORIGIN = 'https://api.spectrima.org';
-const SITE_ORIGIN = 'https://spectrima.org';
 
 type JsonObject = Record<string, unknown>;
 
@@ -31,11 +30,7 @@ const asString = (value: unknown): string =>
 async function upstream(path: string): Promise<Response> {
   return fetch(new URL(path, API_ORIGIN), {
     method: 'GET',
-    headers: {
-      accept: 'application/json',
-      origin: SITE_ORIGIN,
-      referer: SITE_ORIGIN + '/',
-    },
+    headers: { accept: 'application/json' },
     signal: AbortSignal.timeout(20_000),
   });
 }
