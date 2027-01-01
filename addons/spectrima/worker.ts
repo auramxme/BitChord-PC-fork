@@ -111,7 +111,7 @@ export default {
           title,
           artist,
           album: asString(track.albumTitle),
-          durationSec: Number.isFinite(durationMs) && durationMs > 0 ? durationMs / 1000 : null,
+          duration: Number.isFinite(durationMs) && durationMs > 0 ? durationMs / 1000 : null,
           artworkURL: asString(track.artwork) || null,
           format: 'FLAC',
           audioQuality: 'LOSSLESS',
