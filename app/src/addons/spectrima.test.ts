@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../../addons/spectrima/worker';
+import { parseSearch, parseStream } from './models';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -37,7 +38,8 @@ describe('Spectrima addon Worker', () => {
 
     const response = await worker.fetch(new Request('https://addon.example/search?q=Example'));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
+    const payload = await response.json();
+    expect(payload).toEqual({
       tracks: [{
         id: 'x:track-1',
         title: 'Example Track',
@@ -48,6 +50,12 @@ describe('Spectrima addon Worker', () => {
         format: 'FLAC',
         audioQuality: 'LOSSLESS',
       }],
+    });
+    expect(parseSearch(payload)[0]).toMatchObject({
+      id: 'x:track-1',
+      artist: 'Example Artist',
+      durationSec: 75,
+      artwork: 'https://cdn.example/cover.jpg',
     });
     expect(String(upstreamFetch.mock.calls[0]?.[0])).toContain('/api/catalog/search/tracks?limit=10&q=Example');
   });
@@ -63,13 +71,21 @@ describe('Spectrima addon Worker', () => {
 
     const response = await worker.fetch(new Request('https://addon.example/stream/x%3Atrack-1'));
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    const payload = await response.json();
+    expect(payload).toMatchObject({
       url: 'https://api.spectrima.org/api/media/audio/temporary-token',
       format: 'flac',
       codec: 'flac',
       mimeType: 'audio/flac',
       quality: 'LOSSLESS',
       encrypted: false,
+    });
+    expect(parseStream(payload)).toMatchObject({
+      url: 'https://api.spectrima.org/api/media/audio/temporary-token',
+      statedCodec: 'flac',
+      mimeType: 'audio/flac',
+      kbps: 858,
+      isEncrypted: false,
     });
     expect(String(upstreamFetch.mock.calls[0]?.[0])).toContain('/api/v2/play/x%3Atrack-1?q=lossless');
     expect(String(upstreamFetch.mock.calls[0]?.[0])).not.toContain('%253A');
