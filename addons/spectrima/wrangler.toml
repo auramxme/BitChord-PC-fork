@@ -1,0 +1,3 @@
+name = "spectrima-bitchord-addon"
+main = "worker.ts"
+compatibility_date = "2027-01-01"
