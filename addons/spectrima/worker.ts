@@ -52,10 +52,10 @@ export default {
 
     if (url.pathname === '/manifest.json') {
       return json({
-        id: 'org.spectrima.bitchord',
+        id: 'org.spectrima.addon',
         name: 'Spectrima',
         version: '1.0.0',
-        description: 'Search and stream playable tracks from Spectrima.',
+        description: 'Independent Spectrima catalog search and playback service.',
         resources: ['search', 'stream'],
         allowDownloads: false,
         settings: [],
