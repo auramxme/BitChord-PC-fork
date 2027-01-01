@@ -118,7 +118,14 @@ export default {
     }
 
     if (segments.length === 2 && segments[0] === 'stream') {
-      const trackId = segments[1];
+      // URL.pathname retains percent-encoding. Decode exactly once before
+      // encoding the ID for Spectrima, otherwise BitChord's %3A becomes %253A.
+      let trackId: string;
+      try {
+        trackId = decodeURIComponent(segments[1] ?? '');
+      } catch {
+        return errorResponse(400, 'Invalid track ID encoding');
+      }
       if (!trackId || trackId.length > 300) return errorResponse(400, 'Invalid track ID');
 
       let response: Response;
