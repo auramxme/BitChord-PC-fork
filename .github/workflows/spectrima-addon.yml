@@ -1,7 +1,9 @@
-name: Spectrima addon checks
+name: Spectrima addon checks and deploy
 
 on:
   push:
+    branches:
+      - feature/floating-player-shortcuts
     paths:
       - "addons/spectrima/**"
       - ".github/workflows/spectrima-addon.yml"
@@ -9,6 +11,9 @@ on:
     paths:
       - "addons/spectrima/**"
       - ".github/workflows/spectrima-addon.yml"
+
+permissions:
+  contents: read
 
 jobs:
   test-and-build:
@@ -26,3 +31,26 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npx wrangler deploy --dry-run
+
+  deploy:
+    name: Deploy Spectrima Worker
+    runs-on: ubuntu-latest
+    needs: test-and-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/floating-player-shortcuts'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: addons/spectrima/package.json
+      - name: Install addon dependencies
+        working-directory: addons/spectrima
+        run: npm install --no-audit --no-fund
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: addons/spectrima
+          command: deploy
