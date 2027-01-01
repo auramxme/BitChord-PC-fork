@@ -1,0 +1,28 @@
+name: Spectrima addon checks
+
+on:
+  push:
+    paths:
+      - "addons/spectrima/**"
+      - ".github/workflows/spectrima-addon.yml"
+  pull_request:
+    paths:
+      - "addons/spectrima/**"
+      - ".github/workflows/spectrima-addon.yml"
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: addons/spectrima
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: addons/spectrima/package.json
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npx wrangler deploy --dry-run
