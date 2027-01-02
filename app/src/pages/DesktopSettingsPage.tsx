@@ -1,10 +1,11 @@
 import { Monitor } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { desktop, useDesktopSettings, useSetDesktopSettings } from '@/desktop';
+import { ShortcutSettings } from '@/shell/ShortcutSettings';
 import { Toggle } from './IntegrationSettings';
 import { settingsUi } from './settingsStyles';
 
-/** Desktop app window and tray/menu bar behaviour. */
+/** Desktop app window, tray/menu bar, and keyboard shortcut behaviour. */
 export default function DesktopSettingsPage() {
   const settings = useDesktopSettings();
   const set = useSetDesktopSettings();
@@ -27,6 +28,8 @@ export default function DesktopSettingsPage() {
             onChange={(on) => set.mutate({ closeToTray: on })}
           />
         </section>
+        <h2 className={settingsUi.sectionHeaderFirst}>Keyboard</h2>
+        <ShortcutSettings />
       </div>
     </div>
   );

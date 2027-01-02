@@ -151,6 +151,16 @@ contextBridge.exposeInMainWorld('bitchordDesktop', {
       return () => ipcRenderer.removeListener('bitchord-connect:event', handler);
     },
   },
+  models: {
+    snapshot: () => ipcRenderer.invoke('bitchord-models:snapshot'),
+    download: (files: string[]) => ipcRenderer.invoke('bitchord-models:download', files),
+    remove: () => ipcRenderer.invoke('bitchord-models:remove'),
+    onChange: (callback: (snapshot: unknown) => void) => {
+      const handler = (_event: unknown, value: unknown) => callback(value);
+      ipcRenderer.on('bitchord-models:event', handler);
+      return () => ipcRenderer.removeListener('bitchord-models:event', handler);
+    },
+  },
   updates: {
     snapshot: () => ipcRenderer.invoke('bitchord-update:snapshot'),
     check: () => ipcRenderer.invoke('bitchord-update:check'),
@@ -162,6 +172,22 @@ contextBridge.exposeInMainWorld('bitchordDesktop', {
       const handler = (_event: unknown, value: unknown) => callback(value);
       ipcRenderer.on('bitchord-update:event', handler);
       return () => ipcRenderer.removeListener('bitchord-update:event', handler);
+    },
+  },
+  floatingPlayer: {
+    toggle: () => ipcRenderer.invoke('bitchord-floating:toggle'),
+    sendSnapshot: (snapshot: unknown) => ipcRenderer.send('bitchord-floating:snapshot', snapshot),
+    command: (action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close' | 'seek', positionSec?: number) =>
+      ipcRenderer.send('bitchord-floating:command', { action, ...(typeof positionSec === 'number' ? { positionSec } : {}) }),
+    onSnapshot: (callback: (snapshot: unknown) => void) => {
+      const handler = (_event: unknown, value: unknown) => callback(value);
+      ipcRenderer.on('bitchord-floating:snapshot', handler);
+      return () => ipcRenderer.removeListener('bitchord-floating:snapshot', handler);
+    },
+    onCommand: (callback: (command: { action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close' | 'seek'; positionSec?: number }) => void) => {
+      const handler = (_event: unknown, value: { action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close' | 'seek'; positionSec?: number }) => callback(value);
+      ipcRenderer.on('bitchord-floating:command', handler);
+      return () => ipcRenderer.removeListener('bitchord-floating:command', handler);
     },
   },
   windowControls: {

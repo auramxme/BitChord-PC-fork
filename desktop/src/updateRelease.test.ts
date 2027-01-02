@@ -64,9 +64,11 @@ describe('updateRelease', () => {
     expect(pickAsset(armOnly, 'dmg', 'x64')).toBeNull();
   });
 
-  it('keeps the published digest and size, and skips assets still uploading', () => {
+  it('requires a valid GitHub SHA-256 digest before an installer can be staged', () => {
     expect(pickAsset(ASSETS, 'nsis', 'x64')).toMatchObject({ size: 100, sha256: 'a'.repeat(64) });
-    expect(pickAsset([asset('BitChord-1.12.0-win-x64.exe', { digest: 'nonsense' })], 'nsis', 'x64')?.sha256).toBeNull();
+    expect(pickAsset([asset('BitChord-1.12.0-win-x64.exe', { digest: 'nonsense' })], 'nsis', 'x64')).toBeNull();
+    expect(pickAsset([asset('BitChord-1.12.0-win-x64.exe', { digest: null })], 'nsis', 'x64')).toBeNull();
+    expect(pickAsset([asset('BitChord-1.12.0-win-x64.exe', { digest: undefined })], 'nsis', 'x64')).toBeNull();
     expect(pickAsset([asset('BitChord-1.12.0-win-x64.exe', { state: 'starter' })], 'nsis', 'x64')).toBeNull();
   });
 

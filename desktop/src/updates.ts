@@ -43,6 +43,8 @@ type FromPage = (event: { sender: Electron.WebContents; senderFrame?: Electron.W
 const FIRST_CHECK_DELAY_MS = 10_000;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const PROGRESS_INTERVAL_MS = 150;
+let installStarted = false;
+let autoInstallAttempted = false;
 
 const installKind: InstallKind =
   process.platform === 'win32' ? 'nsis' : process.platform === 'darwin' ? 'dmg' : process.env.APPIMAGE ? 'appimage' : 'deb';
@@ -76,13 +78,20 @@ export function checkForUpdate(): Promise<void> {
       // 404: the repository has no release yet.
       if (!response.ok) return;
       const next = readRelease(await response.json(), app.getVersion(), installKind, process.arch);
-      if (next?.version === available?.version && next?.asset?.url === available?.asset?.url) return;
+      if (next?.version === available?.version && next?.asset?.url === available?.asset?.url) {
+        // Retry a failed background download at the next scheduled check.
+        if (next && download.state !== 'downloading' && download.state !== 'ready') void startDownload();
+        return;
+      }
       // A newer release than the one being downloaded, or none at all any more.
       if (download.state !== 'idle') cancelDownload();
       readyFile = null;
       available = next;
       download = { state: 'idle' };
       push(snapshot());
+      // Download verified release assets in the background; installing is deferred
+      // until the user exits BitChord so playback is never interrupted.
+      if (next) void startDownload();
     } catch {
       // Offline or rate-limited: try again at the next check.
     } finally {
@@ -125,6 +134,12 @@ async function startDownload(): Promise<void> {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      // Enforce the release's advertised size while streaming, before an oversized
+      // or misconfigured installer asset can consume unbounded disk space.
+      if (asset.size !== null && written + value.byteLength > asset.size) {
+        await reader.cancel().catch(() => {});
+        throw new Error('The download exceeds the expected installer size.');
+      }
       hash.update(value);
       written += value.byteLength;
       if (!out.write(value)) await once(out, 'drain');
@@ -169,11 +184,27 @@ async function install(): Promise<boolean> {
     return true;
   }
   switch (installKind) {
-    case 'nsis':
+    case 'nsis': {
       // What electron-updater passes: install silently as an update, then start the app again.
-      spawn(file, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
-      app.quit();
+      installStarted = true;
+      const installer = spawn(file, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' });
+      installer.once('error', (error) => {
+        installStarted = false;
+        autoInstallAttempted = false;
+        // Keep the verified installer staged so the user can retry manually or
+        // the next normal app exit can attempt installation again.
+        setDownload({ state: 'ready' });
+        push({
+          ...snapshot(),
+          download: { state: 'failed', message: `Could not start the installer: ${error.message}` },
+        });
+      });
+      installer.once('spawn', () => {
+        installer.unref();
+        app.quit();
+      });
       return true;
+    }
     case 'dmg': {
       const error = await shell.openPath(file);
       if (error) throw new Error(error);
@@ -229,6 +260,25 @@ export function serveUpdates(window: () => BrowserWindow | null, fromPage: FromP
   });
   ipcMain.handle('bitchord-update:open-release', (event) => {
     if (fromPage(event)) openExternally(available?.releaseUrl ?? RELEASES_PAGE);
+  });
+
+  // On Windows, install a successfully downloaded update on normal app exit.
+  // Prevent the first quit while the installer starts; after it has spawned,
+  // install() requests the real quit and NSIS relaunches the updated app.
+  app.on('before-quit', (event) => {
+    if (installKind !== 'nsis' || download.state !== 'ready' || !readyFile || installStarted || autoInstallAttempted) return;
+    event.preventDefault();
+    autoInstallAttempted = true;
+    void install().catch((error: unknown) => {
+      // A synchronous setup failure must not leave the first quit permanently
+      // vetoed. Keep the verified installer available to the in-app retry path
+      // for this session, report the failure, then allow a normal shutdown.
+      setDownload({
+        state: 'failed',
+        message: error instanceof Error ? error.message : 'Could not start the automatic installer',
+      });
+      app.quit();
+    });
   });
 
   try {

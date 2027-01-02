@@ -183,8 +183,20 @@ export interface ListedDownloadFile {
   coverUrl?: string | null;
 }
 
+export interface ModelsSnapshot {
+  files: { file: string; bytes: number; present: boolean }[];
+  downloading: number | null;
+  failed: string | null;
+}
+
 interface DesktopApi {
   platform: string;
+  models?: {
+    snapshot(): Promise<ModelsSnapshot | null>;
+    download(files: string[]): Promise<boolean>;
+    remove(): Promise<ModelsSnapshot>;
+    onChange(callback: (snapshot: ModelsSnapshot) => void): () => void;
+  };
   settings: {
     get(): Promise<DesktopSettings>;
     set(change: Partial<DesktopSettings>): Promise<DesktopSettings>;
@@ -231,6 +243,13 @@ interface DesktopApi {
     onTrayAction?(callback: (action: TrayAction) => void): () => void;
     onTrayRpc?(callback: (request: TrayRpcRequest) => void): () => void;
     sendTrayRpcResult?(result: TrayRpcResult): void;
+  };
+  floatingPlayer?: {
+    toggle(): Promise<boolean>;
+    sendSnapshot(snapshot: unknown): void;
+    command(action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close' | 'seek', positionSec?: number): void;
+    onSnapshot(callback: (snapshot: unknown) => void): () => void;
+    onCommand(callback: (command: { action: 'togglePlay' | 'next' | 'previous' | 'lyrics' | 'close' | 'seek'; positionSec?: number }) => void): () => void;
   };
   windowControls?: WindowControls;
   window?: DesktopWindow;
